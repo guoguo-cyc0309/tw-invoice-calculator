@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣三聯式發票｜防呆計算機</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'PingFang TC', 'Microsoft JhengHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .input-blue {
+      background-color: #eff6ff;
+      border: 1px solid #bfdbfe;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .input-blue:focus {
+      background-color: #ffffff;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+      outline: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-400/30 mb-2">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>台灣 5% 營業稅專用・免登入線上試算</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">台灣三聯式發票｜防呆計算表</h1>
+        <p class="text-slate-300 text-sm mt-1">
+          支援含稅倒推與未稅正算，內建「1 元尾差自動檢核」與獨立微調欄，開票不再算錯尾數。
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-preset-champagne" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>尾差實測範例</span>
+        </button>
+        <button id="btn-preset-basic" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span>基礎報價範例</span>
+        </button>
+        <button id="btn-clear-all" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-rose-900/60 hover:text-rose-200 hover:border-rose-700/60 text-slate-300 border border-slate-700 transition cursor-pointer">
+          <i data-lucide="eraser" class="w-4 h-4"></i>
+          <span>清空重算</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Quick Guide & Mode Switcher -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <span class="text-sm font-semibold text-slate-700 flex items-center gap-1.5 shrink-0">
+            <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-xs inline-flex items-center justify-center font-bold">1</span>
+            選擇報價模式
+          </span>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 w-fit" role="group" aria-label="報價模式">
+            <button id="mode-incl" type="button"
+              class="px-4 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer bg-blue-600 text-white shadow-sm">
+              含稅報價（倒推未稅）
+            </button>
+            <button id="mode-excl" type="button"
+              class="px-4 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+              未稅報價（正算含稅）
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3.5 h-3.5 rounded bg-blue-50 border border-blue-300 inline-block"></span>
+            淺藍色：手動輸入格
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-3.5 h-3.5 rounded bg-slate-50 border border-slate-300 inline-block"></span>
+            白色：自動公式（開票抄此格）
+          </span>
+        </div>
+      </div>
+
+      <!-- Interactive Demo Tip Banner (shown for Champagne demo) -->
+      <div id="demo-banner" class="mt-4 rounded-xl bg-amber-50 border border-amber-200/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-2.5 text-sm text-amber-950">
+          <i data-lucide="lightbulb" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <div>
+            <span class="font-semibold">互動實測：</span>
+            <span id="demo-banner-text">本範例模擬 6 筆含稅報價倒推未稅時常見的 1 元尾差。試著將第 6 列的尾差微調歸零，立刻觀察底部防呆紅燈！</span>
+          </div>
+        </div>
+        <button id="btn-toggle-demo-diff" type="button"
+          class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer">
+          <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>
+          <span id="btn-toggle-demo-diff-label">試試歸零第 6 列微調（觸發紅燈）</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Status Alert Bar (1-Dollar Error-Proofing Check) -->
+    <section id="status-bar" class="rounded-2xl border p-4 sm:p-5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50 border-emerald-200 text-emerald-900">
+      <div class="flex items-start sm:items-center gap-3">
+        <div id="status-icon-wrap" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-100 text-emerald-700">
+          <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider opacity-75">1 元尾差防呆檢核</div>
+          <div id="status-message" class="text-base sm:text-lg font-bold mt-0.5">✅ 完美吻合，可直接開立發票</div>
+        </div>
+      </div>
+      <div id="status-actions" class="hidden shrink-0">
+        <button id="btn-auto-fix" type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition cursor-pointer">
+          <i data-lucide="wand-2" class="w-4 h-4"></i>
+          <span id="btn-auto-fix-label">一鍵自動填入尾差微調</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Calculator Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+        <div class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-xs inline-flex items-center justify-center font-bold">2</span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">品項明細計算表</h2>
+          <span id="row-count-badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">7 筆品項</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-add-row" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>新增品項</span>
+          </button>
+          <button id="btn-copy-summary" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition cursor-pointer">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>複製開票明細</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive Table Wrapper -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[780px]">
+          <thead>
+            <tr class="bg-slate-100/90 border-b border-slate-200 text-xs font-semibold text-slate-600">
+              <th class="py-3 pl-4 pr-2 w-10 text-center">#</th>
+              <th class="py-3 px-2 min-w-[180px]">
+                品名
+                <span class="block text-[11px] font-normal text-blue-700">手動輸入</span>
+              </th>
+              <th class="py-3 px-2 w-24 text-right">
+                數量
+                <span class="block text-[11px] font-normal text-blue-700">手動輸入</span>
+              </th>
+              <th class="py-3 px-2 w-32 text-right">
+                <span id="th-quote-price">報價單價 (含稅)</span>
+                <span class="block text-[11px] font-normal text-blue-700">依模式輸入</span>
+              </th>
+              <th class="py-3 px-2 w-32 text-right bg-slate-50/80 border-l border-slate-200">
+                發票未稅單價
+                <span class="block text-[11px] font-normal text-slate-500">自動計算・開票抄此格</span>
+              </th>
+              <th class="py-3 px-2 w-36 text-center border-l border-slate-200">
+                尾差微調 (元)
+                <span class="block text-[11px] font-normal text-blue-700">紅燈時填 +1 / -1</span>
+              </th>
+              <th class="py-3 px-3 w-36 text-right bg-slate-50/80 border-l border-slate-200">
+                發票未稅金額
+                <span class="block text-[11px] font-normal text-slate-500">自動計算・開票抄此格</span>
+              </th>
+              <th class="py-3 pl-2 pr-4 w-12 text-center">刪除</th>
+            </tr>
+          </thead>
+          <tbody id="invoice-tbody" class="divide-y divide-slate-200 text-sm">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Summary Totals Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+          <span>未稅銷售額合計</span>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">發票合計欄</span>
+        </div>
+        <div id="sum-excl" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-2">$0</div>
+        <p class="text-xs text-slate-500 mt-1.5">各品項「發票未稅金額」加總</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+          <span>營業稅 (5%)</span>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">四捨五入至整數</span>
+        </div>
+        <div id="sum-tax" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-2">$0</div>
+        <p id="tax-formula-hint" class="text-xs text-slate-500 mt-1.5">依含稅總額 ÷ 1.05 × 5% 計算</p>
+      </div>
+
+      <div class="bg-slate-900 text-white rounded-2xl border border-slate-800 shadow-sm p-5">
+        <div class="flex items-center justify-between text-slate-300 text-xs font-semibold">
+          <span>含稅總計（客戶實付金額）</span>
+          <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">總計新台幣</span>
+        </div>
+        <div id="sum-grand" class="text-2xl sm:text-3xl font-bold text-white tabular-nums mt-2">$0</div>
+        <div class="mt-2 pt-2 border-t border-slate-700/80 text-xs text-slate-300 flex items-center justify-between gap-2">
+          <span class="text-slate-400 shrink-0">中文大寫：</span>
+          <span id="sum-chinese" class="font-medium text-sky-200 truncate">零元整</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Design Philosophy & Portfolio Notes -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2.5">
+          <i data-lucide="wrench" class="w-4 h-4 text-blue-600"></i>
+          為什麼要多設「尾差微調 (元)」這一欄？
+        </h3>
+        <p class="text-sm text-slate-600 leading-relaxed">
+          開立台灣三聯式發票時，若客戶以「含稅價」下單且有多筆品項，各列分別除以 1.05 再四捨五入，加總後常會與總額產生 <strong>1 元尾差</strong>。
+          實務上若直接手動改寫未稅金額欄，容易破壞原本的試算表公式、導致下次重複使用出錯。將 <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs font-semibold">+1</code> 或 <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs font-semibold">-1</code> 獨立於「尾差微調」欄，就能在不覆蓋公式的前提下快速對平金額。
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5">
+        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2.5">
+          <i data-lucide="calculator" class="w-4 h-4 text-blue-600"></i>
+          核心防呆與計稅邏輯
+        </h3>
+        <ul class="text-sm text-slate-600 space-y-1.5 leading-relaxed">
+          <li><strong>含稅倒推：</strong>未稅單價 = <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">ROUND(報價 ÷ 1.05, 2)</code>；未稅金額 = <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">ROUND(數量 × 報價 ÷ 1.05, 0) + 尾差微調</code>。</li>
+          <li><strong>未稅正算：</strong>未稅單價 = 報價單價；營業稅 = <code class="text-xs bg-slate-100 px-1 py-0.5 rounded">ROUND(未稅銷售額合計 × 5%, 0)</code>。</li>
+          <li><strong>即時檢核：</strong>系統持續驗證「未稅銷售額合計 + 營業稅」是否等於「含稅總計」，不等於即亮紅燈並提示應微調金額。</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>台灣三聯式發票防呆計算表・純前端靜態網頁（資料僅於本機瀏覽器運算，不回傳伺服器）</span>
+      <span>營業稅率依中華民國加值型及非加值型營業稅法 5% 計算</span>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toast-text">已複製到剪貼簿</span>
+    </div>
+  </div>
+
+  <script>
+    // ---- Presets (directly matching the original Excel workbook) ----
+    const PRESET_CHAMPAGNE = {
+      id: 'champagne',
+      mode: '含稅',
+      rows: [
+        { id: 1, name: '香檳 0.75L', qty: '54', price: '1260', adj: '' },
+        { id: 2, name: '2010年分 香檳 0.75L', qty: '16', price: '1575', adj: '' },
+        { id: 3, name: '粉紅 香檳 0.75L', qty: '20', price: '1710', adj: '' },
+        { id: 4, name: '2000年分 香檳 0.75L', qty: '2', price: '1170', adj: '' },
+        { id: 5, name: '2005年分 香檳 0.75L', qty: '32', price: '1000', adj: '' },
+        { id: 6, name: '1995年分 香檳 0.75L', qty: '26', price: '1275', adj: '1' },
+        { id: 7, name: '粉紅 香檳 0.75L(duty free)', qty: '0', price: '1350', adj: '' }
+      ]
+    };
+
+    const PRESET_BASIC = {
+      id: 'basic',
+      mode: '含稅',
+      rows: [
+        { id: 1, name: 'A', qty: '20', price: '1000', adj: '' },
+        { id: 2, name: 'B', qty: '15', price: '3600', adj: '' },
+        { id: 3, name: 'C', qty: '300', price: '105', adj: '' },
+        { id: 4, name: 'D', qty: '100', price: '2828', adj: '' }
+      ]
+    };
+
+    // ---- State ----
+    let nextRowId = 100;
+    let state = {
+      mode: '含稅',
+      activePreset: 'champagne',
+      rows: PRESET_CHAMPAGNE.rows.map(r => ({ ...r }))
+    };
+
+    // ---- Math & Formatting Helpers ----
+    function excelRound(num, digits = 0) {
+      if (!Number.isFinite(num)) return 0;
+      const sign = num < 0 ? -1 : 1;
+      const factor = Math.pow(10, digits);
+      return (sign * Math.round((Math.abs(num) + Number.EPSILON) * factor)) / factor;
+    }
+
+    function parseNum(val) {
+      if (val === '' || val === null || val === undefined) return null;
+      const n = Number(val);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function formatMoney(n) {
+      return n.toLocaleString('zh-TW', { maximumFractionDigits: 0 });
+    }
+
+    function formatUnitPrice(n) {
+      return n.toLocaleString('zh-TW', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function toChineseCurrency(num) {
+      if (!Number.isFinite(num) || num <= 0) return '零元整';
+      const digits = ['零', '壹', '貳', '參', '肆', '伍', '陸', '柒', '捌', '玖'];
+      const units = ['', '拾', '佰', '仟'];
+      const bigUnits = ['', '萬', '億', '兆'];
+
+      let intPart = Math.round(num);
+      let result = '';
+      let unitIndex = 0;
+
+      while (intPart > 0) {
+        const section = intPart % 10000;
+        if (section !== 0) {
+          let secStr = '';
+          let zeroFlag = false;
+          for (let i = 0; i < 4; i++) {
+            const d = Math.floor(section / Math.pow(10, i)) % 10;
+            if (d === 0) {
+              if (secStr !== '' && !zeroFlag) {
+                secStr = digits[0] + secStr;
+                zeroFlag = true;
+              }
+            } else {
+              secStr = digits[d] + units[i] + secStr;
+              zeroFlag = false;
+            }
+          }
+          result = secStr + bigUnits[unitIndex] + result;
+        } else if (result !== '' && !result.startsWith('零')) {
+          result = '零' + result;
+        }
+        intPart = Math.floor(intPart / 10000);
+        unitIndex++;
+      }
+
+      result = result.replace(/零+/g, '零').replace(/零$/, '');
+      return result + '元整';
+    }
+
+    // ---- Core Calculation (exact match to Excel formulas) ----
+    function computeInvoice() {
+      let totalExcl = 0;
+      let sumProduct = 0;
+
+      const computedRows = state.rows.map(row => {
+        const qty = parseNum(row.qty);
+        const price = parseNum(row.price);
+        const adj = parseNum(row.adj) || 0;
+
+        if (qty === null || price === null) {
+          return { ...row, unitExcl: null, amountExcl: null, valid: false };
+        }
+
+        const unitExcl = state.mode === '含稅' ? excelRound(price / 1.05, 2) : price;
+        const baseAmount = state.mode === '含稅'
+          ? excelRound((qty * price) / 1.05, 0)
+          : excelRound(qty * price, 0);
+        const amountExcl = baseAmount + adj;
+
+        totalExcl += amountExcl;
+        sumProduct += qty * price;
+
+        return { ...row, unitExcl, amountExcl, valid: true };
+      });
+
+      const tax = state.mode === '含稅'
+        ? excelRound((sumProduct / 1.05) * 0.05, 0)
+        : excelRound(totalExcl * 0.05, 0);
+
+      const grandTotal = state.mode === '含稅'
+        ? excelRound(sumProduct, 0)
+        : totalExcl + tax;
+
+      const diff = grandTotal - tax - totalExcl;
+
+      return { computedRows, totalExcl, tax, grandTotal, diff };
+    }
+
+    // ---- Rendering ----
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toast-text');
+      toastText.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function updateCalculatedUI() {
+      const { computedRows, totalExcl, tax, grandTotal, diff } = computeInvoice();
+
+      // Update per-row readouts without re-creating inputs (preserves cursor focus)
+      computedRows.forEach(row => {
+        const tr = document.querySelector(`tr[data-row-id="${row.id}"]`);
+        if (!tr) return;
+        const unitCell = tr.querySelector('[data-cell="unitExcl"]');
+        const amtCell = tr.querySelector('[data-cell="amountExcl"]');
+        if (unitCell) {
+          unitCell.textContent = row.valid ? formatUnitPrice(row.unitExcl) : '—';
+          unitCell.className = row.valid
+            ? 'py-2.5 px-2 text-right font-medium text-slate-800 tabular-nums bg-slate-50/50 border-l border-slate-200'
+            : 'py-2.5 px-2 text-right text-slate-400 tabular-nums bg-slate-50/50 border-l border-slate-200';
+        }
+        if (amtCell) {
+          amtCell.textContent = row.valid ? formatMoney(row.amountExcl) : '—';
+          amtCell.className = row.valid
+            ? 'py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums bg-slate-50/50 border-l border-slate-200'
+            : 'py-2.5 px-3 text-right text-slate-400 tabular-nums bg-slate-50/50 border-l border-slate-200';
+        }
+      });
+
+      // Totals
+      document.getElementById('sum-excl').textContent = '$' + formatMoney(totalExcl);
+      document.getElementById('sum-tax').textContent = '$' + formatMoney(tax);
+      document.getElementById('sum-grand').textContent = '$' + formatMoney(grandTotal);
+      document.getElementById('sum-chinese').textContent = toChineseCurrency(grandTotal);
+
+      // Mode labels
+      const isIncl = state.mode === '含稅';
+      document.getElementById('th-quote-price').textContent = isIncl ? '報價單價 (含稅)' : '報價單價 (未稅)';
+      document.getElementById('tax-formula-hint').textContent = isIncl
+        ? '依含稅總額 ÷ 1.05 × 5% 四捨五入'
+        : '依未稅銷售額合計 × 5% 四捨五入';
+
+      const btnIncl = document.getElementById('mode-incl');
+      const btnExcl = document.getElementById('mode-excl');
+      if (isIncl) {
+        btnIncl.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer bg-blue-600 text-white shadow-sm';
+        btnExcl.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+      } else {
+        btnExcl.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer bg-blue-600 text-white shadow-sm';
+        btnIncl.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+      }
+
+      // Active row count badge
+      const validCount = computedRows.filter(r => r.valid).length;
+      document.getElementById('row-count-badge').textContent = `${validCount} 筆有效品項`;
+
+      // Status bar
+      const statusBar = document.getElementById('status-bar');
+      const statusIconWrap = document.getElementById('status-icon-wrap');
+      const statusMsg = document.getElementById('status-message');
+      const statusActions = document.getElementById('status-actions');
+      const autoFixLabel = document.getElementById('btn-auto-fix-label');
+
+      if (totalExcl === 0 && grandTotal === 0) {
+        statusBar.className = 'rounded-2xl border p-4 sm:p-5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-100 border-slate-200 text-slate-700';
+        statusIconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-slate-200 text-slate-600';
+        statusIconWrap.innerHTML = '<i data-lucide="info" class="w-6 h-6"></i>';
+        statusMsg.textContent = '請於下方淺藍色欄位輸入品項數量與單價';
+        statusActions.classList.add('hidden');
+      } else if (diff === 0) {
+        statusBar.className = 'rounded-2xl border p-4 sm:p-5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50 border-emerald-200 text-emerald-900';
+        statusIconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-100 text-emerald-700';
+        statusIconWrap.innerHTML = '<i data-lucide="check-circle-2" class="w-6 h-6"></i>';
+        statusMsg.textContent = '✅ 完美吻合，可直接開立發票';
+        statusActions.classList.add('hidden');
+      } else {
+        const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
+        statusBar.className = 'rounded-2xl border p-4 sm:p-5 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-rose-50 border-rose-300 text-rose-900 shadow-sm';
+        statusIconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-rose-100 text-rose-600';
+        statusIconWrap.innerHTML = '<i data-lucide="alert-triangle" class="w-6 h-6"></i>';
+        statusMsg.textContent = `⚠️ 差 ${diffSign} 元！請挑任一品項，在「尾差微調」欄輸入 ${diffSign}`;
+        autoFixLabel.textContent = `一鍵自動填入 ${diffSign} 元微調`;
+        statusActions.classList.remove('hidden');
+      }
+
+      // Demo banner toggle button state
+      const demoBanner = document.getElementById('demo-banner');
+      if (state.activePreset === 'champagne' && state.rows.length >= 6) {
+        demoBanner.classList.remove('hidden');
+        const row6Adj = parseNum(state.rows[5].adj) || 0;
+        const toggleLabel = document.getElementById('btn-toggle-demo-diff-label');
+        const toggleBtn = document.getElementById('btn-toggle-demo-diff');
+        if (row6Adj === 1) {
+          toggleLabel.textContent = '試試歸零第 6 列微調（觸發紅燈）';
+          toggleBtn.className = 'shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer';
+        } else {
+          toggleLabel.textContent = '填回 +1 元微調（恢復綠燈）';
+          toggleBtn.className = 'shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer';
+        }
+      } else {
+        demoBanner.classList.add('hidden');
+      }
+
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('invoice-tbody');
+      tbody.innerHTML = state.rows.map((row, idx) => {
+        const adjVal = parseNum(row.adj);
+        const adjHighlight = adjVal && adjVal !== 0 ? 'ring-2 ring-amber-400 bg-amber-50 border-amber-300 font-bold text-amber-900' : '';
+        return `
+          <tr data-row-id="${row.id}" class="hover:bg-slate-50/70 transition-colors">
+            <td class="py-2.5 pl-4 pr-2 text-center text-xs font-medium text-slate-400 tabular-nums">${idx + 1}</td>
+            <td class="py-2 px-2">
+              <input type="text" data-field="name" value="${escapeAttr(row.name)}" placeholder="輸入品名"
+                class="input-blue w-full rounded-lg px-2.5 py-1.5 text-sm text-slate-900" />
+            </td>
+            <td class="py-2 px-2">
+              <input type="number" step="any" min="0" data-field="qty" value="${escapeAttr(row.qty)}" placeholder="0"
+                class="input-blue w-full rounded-lg px-2.5 py-1.5 text-sm text-right text-slate-900 tabular-nums" />
+            </td>
+            <td class="py-2 px-2">
+              <input type="number" step="any" min="0" data-field="price" value="${escapeAttr(row.price)}" placeholder="0"
+                class="input-blue w-full rounded-lg px-2.5 py-1.5 text-sm text-right text-slate-900 tabular-nums" />
+            </td>
+            <td data-cell="unitExcl" class="py-2.5 px-2 text-right font-medium text-slate-800 tabular-nums bg-slate-50/50 border-l border-slate-200">—</td>
+            <td class="py-2 px-2 border-l border-slate-200">
+              <div class="flex items-center justify-center gap-1">
+                <button type="button" data-action="adj-minus" title="減少 1 元"
+                  class="w-7 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center transition cursor-pointer">−1</button>
+                <input type="number" step="1" data-field="adj" value="${escapeAttr(row.adj)}" placeholder="0"
+                  class="input-blue ${adjHighlight} w-14 rounded-lg px-1.5 py-1 text-sm text-center text-slate-900 tabular-nums" />
+                <button type="button" data-action="adj-plus" title="增加 1 元"
+                  class="w-7 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center transition cursor-pointer">+1</button>
+              </div>
+            </td>
+            <td data-cell="amountExcl" class="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums bg-slate-50/50 border-l border-slate-200">—</td>
+            <td class="py-2 pl-2 pr-4 text-center">
+              <button type="button" data-action="delete-row" title="刪除此列"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      updateCalculatedUI();
+    }
+
+    // ---- Event Delegation for Table ----
+    document.getElementById('invoice-tbody').addEventListener('input', (e) => {
+      const input = e.target;
+      const field = input.getAttribute('data-field');
+      if (!field) return;
+      const tr = input.closest('tr[data-row-id]');
+      if (!tr) return;
+      const rowId = Number(tr.getAttribute('data-row-id'));
+      const row = state.rows.find(r => r.id === rowId);
+      if (!row) return;
+
+      row[field] = input.value;
+      if (field === 'adj') {
+        const val = parseNum(row.adj);
+        if (val && val !== 0) {
+          input.classList.add('ring-2', 'ring-amber-400', 'bg-amber-50', 'border-amber-300', 'font-bold', 'text-amber-900');
+        } else {
+          input.classList.remove('ring-2', 'ring-amber-400', 'bg-amber-50', 'border-amber-300', 'font-bold', 'text-amber-900');
+        }
+      }
+      updateCalculatedUI();
+    });
+
+    document.getElementById('invoice-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const tr = btn.closest('tr[data-row-id]');
+      if (!tr) return;
+      const rowId = Number(tr.getAttribute('data-row-id'));
+      const row = state.rows.find(r => r.id === rowId);
+      if (!row) return;
+
+      if (action === 'delete-row') {
+        if (state.rows.length <= 1) {
+          row.name = '';
+          row.qty = '';
+          row.price = '';
+          row.adj = '';
+        } else {
+          state.rows = state.rows.filter(r => r.id !== rowId);
+        }
+        renderTable();
+      } else if (action === 'adj-minus' || action === 'adj-plus') {
+        const current = parseNum(row.adj) || 0;
+        const updated = action === 'adj-plus' ? current + 1 : current - 1;
+        row.adj = updated === 0 ? '' : String(updated);
+        renderTable();
+      }
+    });
+
+    // ---- Top & Toolbar Actions ----
+    document.getElementById('mode-incl').addEventListener('click', () => {
+      state.mode = '含稅';
+      updateCalculatedUI();
+    });
+
+    document.getElementById('mode-excl').addEventListener('click', () => {
+      state.mode = '未稅';
+      updateCalculatedUI();
+    });
+
+    document.getElementById('btn-add-row').addEventListener('click', () => {
+      state.rows.push({ id: ++nextRowId, name: '', qty: '', price: '', adj: '' });
+      renderTable();
+    });
+
+    document.getElementById('btn-preset-champagne').addEventListener('click', () => {
+      state.mode = PRESET_CHAMPAGNE.mode;
+      state.activePreset = 'champagne';
+      state.rows = PRESET_CHAMPAGNE.rows.map(r => ({ ...r, id: ++nextRowId }));
+      renderTable();
+      showToast('已載入「尾差實測範例」');
+    });
+
+    document.getElementById('btn-preset-basic').addEventListener('click', () => {
+      state.mode = PRESET_BASIC.mode;
+      state.activePreset = 'basic';
+      state.rows = PRESET_BASIC.rows.map(r => ({ ...r, id: ++nextRowId }));
+      renderTable();
+      showToast('已載入「基礎報價範例」');
+    });
+
+    document.getElementById('btn-clear-all').addEventListener('click', () => {
+      state.activePreset = 'custom';
+      state.rows = [
+        { id: ++nextRowId, name: '', qty: '', price: '', adj: '' },
+        { id: ++nextRowId, name: '', qty: '', price: '', adj: '' },
+        { id: ++nextRowId, name: '', qty: '', price: '', adj: '' }
+      ];
+      renderTable();
+      showToast('已清空所有欄位');
+    });
+
+    document.getElementById('btn-toggle-demo-diff').addEventListener('click', () => {
+      if (state.rows.length < 6) return;
+      const current = parseNum(state.rows[5].adj) || 0;
+      state.rows[5].adj = current === 1 ? '' : '1';
+      renderTable();
+    });
+
+    document.getElementById('btn-auto-fix').addEventListener('click', () => {
+      const { computedRows, diff } = computeInvoice();
+      if (diff === 0) return;
+      // Pick the last valid row with non-zero amount (or any valid row)
+      const candidates = computedRows.filter(r => r.valid && (r.amountExcl || 0) > 0);
+      const target = candidates.length > 0 ? candidates[candidates.length - 1] : computedRows.find(r => r.valid);
+      if (!target) return;
+      const row = state.rows.find(r => r.id === target.id);
+      if (!row) return;
+      const currentAdj = parseNum(row.adj) || 0;
+      const nextAdj = currentAdj + diff;
+      row.adj = nextAdj === 0 ? '' : String(nextAdj);
+      renderTable();
+      showToast(`已自動於「${row.name || '品項'}」套用 ${diff > 0 ? '+' + diff : diff} 元微調`);
+    });
+
+    document.getElementById('btn-copy-summary').addEventListener('click', () => {
+      const { computedRows, totalExcl, tax, grandTotal, diff } = computeInvoice();
+      const lines = [
+        `【台灣三聯式發票開票明細（${state.mode}模式）】`,
+        ...computedRows
+          .filter(r => r.valid)
+          .map((r, i) => {
+            const adjNote = parseNum(r.adj) ? ` (尾差微調 ${parseNum(r.adj) > 0 ? '+' : ''}${parseNum(r.adj)})` : '';
+            return `${i + 1}. ${r.name || '未命名品項'}｜數量 ${r.qty}｜未稅單價 ${formatUnitPrice(r.unitExcl)}｜未稅金額 ${formatMoney(r.amountExcl)}${adjNote}`;
+          }),
+        `未稅銷售額合計：$${formatMoney(totalExcl)}`,
+        `營業稅 (5%)：$${formatMoney(tax)}`,
+        `含稅總計：$${formatMoney(grandTotal)}（${toChineseCurrency(grandTotal)}）`,
+        `檢核狀態：${diff === 0 ? '完美吻合' : '尚差 ' + diff + ' 元'}`
+      ];
+      const text = lines.join('\n');
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('已複製開票明細，可直接貼上使用');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製開票明細，可直接貼上使用');
+      } catch (err) {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ---- Init ----
+    renderTable();
+  </script>
+</body>
+</html>
